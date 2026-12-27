@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Questions — IR XML QA System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- Top Navigation -->
+    <nav class="top-nav" aria-label="Primary navigation">
+      <a href="{{ url_for('home') }}" class="nav-link">Search</a>
+      <a href="{{ url_for('browse') }}" class="nav-link nav-active" aria-current="page">Browse questions</a>
+    </nav>
+
+    <!-- Header -->
+    <header class="site-header">
+      <p class="eyebrow">Knowledge Base</p>
+      <h1>Browse All Questions</h1>
+      <p class="subtitle">
+        All {{ total_records }} records from <code>data/qa.xml</code>, grouped across
+        {{ grouped_records|length }} categories.
+      </p>
+    </header>
+
+    <main>
+      <!-- Category Jump Links -->
+      <section class="search-card category-jump" aria-label="Jump to category">
+        <span class="samples-label">Jump to category:</span>
+        <div class="chip-group">
+          {% for category, items in grouped_records %}
+            <a class="chip chip-link" href="#cat-{{ loop.index }}">
+              {{ category }} ({{ items|length }})
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Records Grouped by Category -->
+      {% for category, items in grouped_records %}
+        <section id="cat-{{ loop.index }}" class="browse-section">
+          <div class="browse-section-header">
+            <h2>{{ category }}</h2>
+            <span class="badge badge-category">{{ items|length }} records</span>
+          </div>
+
+          <div class="results-list">
+            {% for rec in items %}
+              <article class="result-card browse-card">
+                <div class="card-top">
+                  <span class="badge badge-rank">ID #{{ rec.id }}</span>
+                  <a
+                    class="try-link"
+                    href="{{ url_for('home', q=rec.question, category=rec.category) }}"
+                  >
+                    Ask in Search →
+                  </a>
+                </div>
+                <h3 class="result-question">{{ rec.question }}</h3>
+                <p class="result-answer">{{ rec.answer }}</p>
+                <p class="browse-keywords">
+                  <strong>Keywords:</strong> {{ rec.keywords }}
+                </p>
+              </article>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <p>
+        Built with Python, Flask, scikit-learn (<code>TfidfVectorizer</code>), and
+        <code>snowballstemmer</code> · Similarity threshold: {{ "%.2f"|format(threshold) }}
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

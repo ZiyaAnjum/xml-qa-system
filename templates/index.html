@@ -8,6 +8,12 @@
 </head>
 <body>
   <div class="page-wrapper">
+    <!-- Top Navigation -->
+    <nav class="top-nav" aria-label="Primary navigation">
+      <a href="{{ url_for('home') }}" class="nav-link nav-active" aria-current="page">Search</a>
+      <a href="{{ url_for('browse') }}" class="nav-link">Browse questions</a>
+    </nav>
+
     <!-- Header -->
     <header class="site-header">
       <p class="eyebrow">Information Retrieval &amp; XML QA</p>
@@ -82,6 +88,14 @@
 
       <!-- Search Results -->
       {% if submitted and not error_message %}
+        {% if suggestion %}
+          <!-- Spelling Suggestion (never auto-corrected) -->
+          <p class="did-you-mean">
+            Did you mean:
+            <a href="{{ url_for('home', q=suggestion, category=selected_category or None) }}">{{ suggestion }}</a>?
+          </p>
+        {% endif %}
+
         <section class="results-meta" aria-live="polite">
           <span>
             Showing results for <strong>“{{ query }}”</strong>
@@ -102,8 +116,8 @@
               <span class="badge badge-category">{{ best_result.category }}</span>
             </div>
 
-            <h2 class="best-question">{{ best_result.question }}</h2>
-            <p class="best-answer-text">{{ best_result.answer }}</p>
+            <h2 class="best-question">{{ best_result.highlighted_question }}</h2>
+            <p class="best-answer-text">{{ best_result.highlighted_answer }}</p>
 
             <div class="score-row">
               <span class="score-label">Similarity score</span>
@@ -112,6 +126,45 @@
               </div>
               <span class="score-value">{{ "%.4f"|format(best_result.score) }}</span>
             </div>
+
+            <!-- Collapsible score explanation -->
+            <details class="why-panel">
+              <summary>Why this result?</summary>
+              <div class="why-content">
+                <p class="why-meta">
+                  Processed query terms: <code>{{ processed_query }}</code>
+                </p>
+                <table class="why-table">
+                  <thead>
+                    <tr>
+                      <th>Term</th>
+                      <th>Doc Weight</th>
+                      <th>Query Weight</th>
+                      <th>Contribution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in best_result.term_breakdown %}
+                      <tr class="{% if not row.in_vocab %}term-oov{% endif %}">
+                        <td>
+                          <code>{{ row.term }}</code>
+                          {% if not row.in_vocab %}<span class="oov-tag">not in vocab</span>{% endif %}
+                        </td>
+                        <td>{{ "%.4f"|format(row.doc_weight) }}</td>
+                        <td>{{ "%.4f"|format(row.query_weight) }}</td>
+                        <td><strong>{{ "%.4f"|format(row.contribution) }}</strong></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3"><strong>Total (matches cosine score)</strong></td>
+                      <td><strong>{{ "%.4f"|format(best_result.total_contribution) }}</strong></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </details>
           </article>
         {% else %}
           <!-- No-Match Message -->
@@ -142,12 +195,51 @@
                     <span class="score-pill">Score: {{ "%.4f"|format(item.score) }}</span>
                   </div>
 
-                  <h4 class="result-question">{{ item.question }}</h4>
-                  <p class="result-answer">{{ item.answer }}</p>
+                  <h4 class="result-question">{{ item.highlighted_question }}</h4>
+                  <p class="result-answer">{{ item.highlighted_answer }}</p>
 
                   <div class="score-bar-track score-bar-subtle" aria-hidden="true">
                     <div class="score-bar-fill" style="width: {{ (item.score * 100)|round(1) }}%;"></div>
                   </div>
+
+                  <!-- Collapsible score explanation -->
+                  <details class="why-panel">
+                    <summary>Why this result?</summary>
+                    <div class="why-content">
+                      <p class="why-meta">
+                        Processed query terms: <code>{{ processed_query }}</code>
+                      </p>
+                      <table class="why-table">
+                        <thead>
+                          <tr>
+                            <th>Term</th>
+                            <th>Doc Weight</th>
+                            <th>Query Weight</th>
+                            <th>Contribution</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for row in item.term_breakdown %}
+                            <tr class="{% if not row.in_vocab %}term-oov{% endif %}">
+                              <td>
+                                <code>{{ row.term }}</code>
+                                {% if not row.in_vocab %}<span class="oov-tag">not in vocab</span>{% endif %}
+                              </td>
+                              <td>{{ "%.4f"|format(row.doc_weight) }}</td>
+                              <td>{{ "%.4f"|format(row.query_weight) }}</td>
+                              <td><strong>{{ "%.4f"|format(row.contribution) }}</strong></td>
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td colspan="3"><strong>Total (matches cosine score)</strong></td>
+                            <td><strong>{{ "%.4f"|format(item.total_contribution) }}</strong></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </details>
                 </article>
               {% endfor %}
             </div>
