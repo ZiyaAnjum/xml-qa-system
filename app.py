@@ -89,11 +89,11 @@ def home():
                 best_result = nonzero_results[0]
                 other_results = nonzero_results[1:]
             else:
-                # Below threshold (or no nonzero matches): keep best_result empty
-                # and show any weak nonzero matches below for transparency.
+                # Below threshold (or no nonzero matches): show only the
+                # "No relevant answer found" message and no result cards.
                 found = False
                 best_result = None
-                other_results = nonzero_results
+                other_results = []
 
     return render_template(
         "index.html",

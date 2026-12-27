@@ -126,21 +126,15 @@
           </section>
         {% endif %}
 
-        <!-- Other Non-Zero Ranked Results -->
-        {% if other_results %}
+        <!-- Other Non-Zero Ranked Results (only shown when a match meets the threshold) -->
+        {% if found and other_results %}
           <section class="other-results">
-            <h3 class="section-heading">
-              {% if found %}
-                Other Relevant Results
-              {% else %}
-                Partial Matches Below Threshold
-              {% endif %}
-            </h3>
+            <h3 class="section-heading">Other Relevant Results</h3>
 
             <div class="results-list">
               {% for item in other_results %}
-                {# Rank starts at 2 when a Best Answer (#1) is shown above, or 1 if no match met the threshold #}
-                {% set rank_num = loop.index + (1 if found else 0) %}
+                {# Rank starts at 2 because Rank #1 is highlighted as the Best Answer above #}
+                {% set rank_num = loop.index + 1 %}
                 <article class="result-card">
                   <div class="card-top">
                     <span class="badge badge-rank">Rank #{{ rank_num }}</span>

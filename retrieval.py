@@ -31,6 +31,11 @@ DEFAULT_XML_PATH = Path(__file__).resolve().parent / "data" / "qa.xml"
 # above false positives while still allowing shorter/paraphrased relevant queries.
 SIMILARITY_THRESHOLD = 0.20
 
+# Minimum fraction of processed query terms that must exist in the TF-IDF
+# vocabulary. Prevents out-of-domain queries with one rare colliding word
+# from getting an artificially high cosine similarity score.
+VOCAB_COVERAGE_THRESHOLD = 0.40
+
 # Number of top-ranked records to return for each query.
 TOP_K = 5
 
@@ -79,7 +84,7 @@ def load_qa_records(xml_path=DEFAULT_XML_PATH):
         answer = (record_elem.findtext("answer") or "").strip()
         keywords = (record_elem.findtext("keywords") or "").strip()
 
-        # Combine question, keywords, and answer so TF-IDF indexes all three.
+        # Combine question, keywords, and answer once each so TF-IDF indexes all three.
         combined_text = f"{question} {keywords} {answer}"
 
         records.append({
@@ -189,10 +194,17 @@ def search(
             "processed_query": processed_query,
             "category": category,
             "threshold": threshold,
+            "coverage": 0.0,
             "found": False,
             "answer": NO_MATCH_MESSAGE,
             "results": [],
         }
+
+    # Vocabulary coverage check: calculate what fraction of the processed
+    # query terms appear in the fitted TF-IDF vocabulary.
+    query_terms = processed_query.split()
+    in_vocab_count = sum(1 for term in query_terms if term in vectorizer.vocabulary_)
+    coverage = in_vocab_count / len(query_terms)
 
     # Convert the preprocessed query into a TF-IDF vector.
     query_vector = vectorizer.transform([processed_query])
@@ -231,9 +243,10 @@ def search(
             "score": round(float(similarity_scores[idx]), 4),
         })
 
-    # Decide whether the best match is strong enough to trust.
+    # Accept the top match only if BOTH vocabulary coverage and cosine
+    # similarity score meet their thresholds.
     best_score = results[0]["score"] if results else 0.0
-    if best_score >= threshold:
+    if coverage >= VOCAB_COVERAGE_THRESHOLD and best_score >= threshold:
         found = True
         best_answer = results[0]["answer"]
     else:
@@ -245,6 +258,7 @@ def search(
         "processed_query": processed_query,
         "category": category,
         "threshold": threshold,
+        "coverage": round(coverage, 4),
         "found": found,
         "answer": best_answer,
         "results": results,
