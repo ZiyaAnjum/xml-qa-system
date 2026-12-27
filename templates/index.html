@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IR XML Question Answering System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- Header -->
+    <header class="site-header">
+      <p class="eyebrow">Information Retrieval &amp; XML QA</p>
+      <h1>Intelligent Question Answering System</h1>
+      <p class="subtitle">
+        Ask a question about Information Retrieval. Answers are retrieved from
+        <code>data/qa.xml</code> ({{ total_records }} records) using TF-IDF and cosine similarity.
+      </p>
+    </header>
+
+    <main>
+      <!-- Search Form -->
+      <section class="search-card" aria-label="Search knowledge base">
+        <form id="search-form" action="{{ url_for('home') }}" method="get" novalidate>
+          <div class="form-row">
+            <div class="field field-query">
+              <label for="query-input">Your question</label>
+              <input
+                type="search"
+                id="query-input"
+                name="q"
+                value="{{ query }}"
+                placeholder="e.g., How is XML retrieval different from plain text search?"
+                autocomplete="off"
+                autofocus
+              >
+            </div>
+
+            <div class="field field-category">
+              <label for="category-select">Category (optional)</label>
+              <select id="category-select" name="category">
+                <option value="">All categories</option>
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>
+                    {{ cat }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="field field-submit">
+              <button type="submit" class="btn-primary">Search</button>
+            </div>
+          </div>
+
+          <!-- Inline validation message for empty queries (also handled server-side) -->
+          <p id="client-error" class="inline-error" role="alert" hidden>
+            Please enter a question to search.
+          </p>
+        </form>
+
+        <!-- Quick-try example queries -->
+        <div class="samples">
+          <span class="samples-label">Try an example:</span>
+          <div class="chip-group">
+            {% for sample in sample_queries %}
+              <button type="button" class="chip" data-query="{{ sample }}">
+                {{ sample }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <!-- Server-side Empty Query Notice -->
+      {% if error_message %}
+        <section class="notice notice-warning" role="alert">
+          <h2>Enter a question</h2>
+          <p>{{ error_message }}</p>
+        </section>
+      {% endif %}
+
+      <!-- Search Results -->
+      {% if submitted and not error_message %}
+        <section class="results-meta" aria-live="polite">
+          <span>
+            Showing results for <strong>“{{ query }}”</strong>
+            {% if selected_category %}
+              in <strong>{{ selected_category }}</strong>
+            {% endif %}
+          </span>
+          {% if processed_query %}
+            <span class="meta-tokens">Processed terms: <code>{{ processed_query }}</code></span>
+          {% endif %}
+        </section>
+
+        {% if found and best_result %}
+          <!-- Highlighted Best Answer -->
+          <article class="best-answer-card">
+            <div class="card-top">
+              <span class="badge badge-best">Best Answer · Rank #1</span>
+              <span class="badge badge-category">{{ best_result.category }}</span>
+            </div>
+
+            <h2 class="best-question">{{ best_result.question }}</h2>
+            <p class="best-answer-text">{{ best_result.answer }}</p>
+
+            <div class="score-row">
+              <span class="score-label">Similarity score</span>
+              <div class="score-bar-track" aria-hidden="true">
+                <div class="score-bar-fill" style="width: {{ (best_result.score * 100)|round(1) }}%;"></div>
+              </div>
+              <span class="score-value">{{ "%.4f"|format(best_result.score) }}</span>
+            </div>
+          </article>
+        {% else %}
+          <!-- No-Match Message -->
+          <section class="notice notice-empty" role="status">
+            <h2>{{ no_match_message }}</h2>
+            <p>
+              No record reached the minimum similarity threshold of
+              <strong>{{ "%.2f"|format(threshold) }}</strong>{% if selected_category %}
+              in <strong>{{ selected_category }}</strong>{% endif %}.
+              Try rephrasing your question, using IR keywords, or selecting “All categories”.
+            </p>
+          </section>
+        {% endif %}
+
+        <!-- Other Non-Zero Ranked Results -->
+        {% if other_results %}
+          <section class="other-results">
+            <h3 class="section-heading">
+              {% if found %}
+                Other Relevant Results
+              {% else %}
+                Partial Matches Below Threshold
+              {% endif %}
+            </h3>
+
+            <div class="results-list">
+              {% for item in other_results %}
+                {# Rank starts at 2 when a Best Answer (#1) is shown above, or 1 if no match met the threshold #}
+                {% set rank_num = loop.index + (1 if found else 0) %}
+                <article class="result-card">
+                  <div class="card-top">
+                    <span class="badge badge-rank">Rank #{{ rank_num }}</span>
+                    <span class="badge badge-category">{{ item.category }}</span>
+                    <span class="score-pill">Score: {{ "%.4f"|format(item.score) }}</span>
+                  </div>
+
+                  <h4 class="result-question">{{ item.question }}</h4>
+                  <p class="result-answer">{{ item.answer }}</p>
+
+                  <div class="score-bar-track score-bar-subtle" aria-hidden="true">
+                    <div class="score-bar-fill" style="width: {{ (item.score * 100)|round(1) }}%;"></div>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+      {% endif %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <p>
+        Built with Python, Flask, scikit-learn (<code>TfidfVectorizer</code>), and
+        <code>snowballstemmer</code> · Similarity threshold: {{ "%.2f"|format(threshold) }}
+      </p>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

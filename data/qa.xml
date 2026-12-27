@@ -204,7 +204,7 @@
     <category>XML Retrieval and QA</category>
     <question>How is XML retrieval different from flat-text retrieval?</question>
     <answer>Flat-text retrieval treats every document as an unstructured bag of words and usually returns an entire document as a single result. XML retrieval exploits the nested hierarchy of tags so queries can target specific fields, weight matches in titles or keywords higher, and return exact subtrees such as a single Q&amp;A record. This structure-aware design improves precision when data is stored in well-defined elements.</answer>
-    <keywords>XML vs flat text, hierarchical structure, field weighting, subtree retrieval, precision</keywords>
+    <keywords>XML vs flat text, hierarchical structure, field weighting, subtree retrieval, precision, plain text search, difference</keywords>
   </record>
 
   <record id="28">

@@ -5,7 +5,7 @@
 
 ## Tech Stack
 - **Backend:** Python, Flask
-- **IR / NLP:** scikit-learn, NLTK
+- **IR / NLP:** scikit-learn (`TfidfVectorizer`, `cosine_similarity`, `ENGLISH_STOP_WORDS`), snowballstemmer (`porter`)
 - **Frontend:** Plain HTML, CSS, and JavaScript
 - **Data Storage:** XML file (`data/qa.xml`)
 
