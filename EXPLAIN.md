@@ -142,7 +142,41 @@ We evaluate our system on two separate test sets (`tests/evaluate.py` and `tests
 
 ---
 
-## 5. 15 Likely Viva Questions (with Short, Clear Answers)
+## 5. Extra UI & Explainability Features (How Each Works)
+
+All four features live in `app.py`, `templates/`, and `static/style.css` — they do **not** change `retrieval.py`, ranking order, or thresholds.
+
+### A. Stemmed Word Highlighting (`highlight_matches` in `app.py`)
+- When a result card is displayed, we take the set of processed query stems (for example, `{"remov", "stopword"}`).
+- We split each question and answer with `re.split(r"([A-Za-z0-9]+)", text)` so every word, space, and punctuation mark stays in its exact place (so `"TF-IDF"` splits into `"TF"`, `"-"`, `"IDF"` just like our preprocessor does).
+- **Security step (XSS prevention):** every single chunk is escaped with `markupsafe.escape()` *first*, turning `<`, `>`, `&`, and quotes into safe HTML entities (`&lt;`, `&gt;`, `&amp;`).
+- If a word is not a stopword and its Porter stem (`STEMMER.stemWord(word.lower())`) is in the query stems, we wrap that **already-escaped** word in `<mark>...</mark>`. That is why searching `"removing"` safely highlights `"removed"` in yellow while `"Q&A"` stays safely escaped as `Q&amp;A`.
+
+### B. Collapsible "Why this result?" Panel (`explain_result` in `app.py`)
+- Under every result card, we render a native HTML `<details><summary>Why this result?</summary>...</details>` panel (keyboard-accessible, no extra JavaScript needed).
+- For each **unique** processed query term (in query order), we look up:
+  - `doc_weight` = that term's L2-normalized TF-IDF value in the record
+  - `query_weight` = that term's L2-normalized TF-IDF value in the query
+  - `contribution` = `doc_weight × query_weight`
+- Terms not present in the TF-IDF vocabulary are shown with `0.0000` and a `not in vocab` label so students can immediately see which words were ignored.
+- **How the rounding adjustment works:** in Python floats, exact unrounded contributions always add up to the exact unrounded cosine score. However, rounding each row to 4 decimal places separately can drift by `±0.0001` (for example, `0.2310 + 0.2976 = 0.5286` when the rounded cosine score is `0.5287`). After rounding every term contribution to 4 decimals, we compute:
+  `diff = round(displayed_score - sum(rounded_contributions), 4)`
+  If `diff` is non-zero, we add `diff` to the **largest contributing term** so the bottom row **Total** always matches the displayed cosine score exactly.
+
+### C. "Did you mean?" Spelling Suggestions (`suggest_spelling` in `app.py`)
+- At startup, `app.py` builds `DATASET_WORDS`: a sorted list of unique, lowercase, non-stopword alphabetic words (length ≥ 3) collected directly from `data/qa.xml`. We use **unstemmed** words so suggestions look like `"precision"` and `"recall"` instead of Porter stems like `"precis"` and `"recal"`.
+- For each alphabetic word (length ≥ 3) in the user's query that is not a stopword and not already in `DATASET_WORDS`, we call `difflib.get_close_matches(word, DATASET_WORDS, n=1, cutoff=0.75)`.
+- We intentionally do **not** skip words just because their Porter stem exists in the vocabulary — otherwise a typo like `"recal"` (which happens to be the stem of `"recall"`) would not get suggested as `"recall"`.
+- If at least one word changes, the UI shows a clickable link (`Did you mean: precision and recall?`) that keeps any selected category filter. It **never auto-corrects** the search, so the user always sees what was actually queried.
+
+### D. "Browse questions" Page (`browse` route + `templates/browse.html`)
+- A top navigation bar (`Search` | `Browse questions`) links between `/` and `/browse`.
+- `GET /browse` groups all 30 records from `RECORDS` by sorted `CATEGORIES` and passes them to `templates/browse.html`.
+- The page provides category jump links at the top, a count badge per category (`5 records`), each record's `ID`, question, answer, and keywords, plus an **`Ask in Search →`** link that opens that exact question in the search page (with its category pre-selected).
+
+---
+
+## 6. 20 Likely Viva Questions (with Short, Clear Answers)
 
 1. **Why use XML instead of a database for this project?**
    XML is structured, human-readable, portable, and directly demonstrates XML-based Information Retrieval using tags like `<category>`, `<question>`, `<answer>`, and `<keywords>`. For a small 30-record knowledge base, parsing XML into memory once at startup is fast and needs no database server.
@@ -188,3 +222,18 @@ We evaluate our system on two separate test sets (`tests/evaluate.py` and `tests
 
 15. **What is the biggest weakness of this system and how would you improve it later?**
     The main weakness is **vocabulary/synonym mismatch** — for example, `"proportion of returned search hits that are genuinely useful"` doesn't share enough exact stems with `"fraction of retrieved documents that are relevant"` (precision, ID 21). In future work, we could improve recall with a small pure-Python IR synonym dictionary, richer `<keywords>` in `data/qa.xml`, or word bigrams (`ngram_range=(1, 2)`), always validating changes on the holdout set.
+
+16. **How do you make word highlighting safe against HTML injection (XSS)?**
+    `highlight_matches()` calls `markupsafe.escape()` on every text chunk *before* wrapping matching words in `<mark>` tags. That way, characters like `<`, `>`, or `&` from any record are always rendered as literal text (`&lt;`, `&gt;`, `&amp;`), never executed as HTML or JavaScript.
+
+17. **Why do you adjust rounding in the "Why this result?" breakdown table?**
+    The unrounded per-term products always equal the exact cosine similarity, but rounding each row to 4 decimal places separately can leave a tiny `±0.0001` rounding gap. Adding that difference to the largest contributing term ensures the table total always equals the displayed similarity score exactly.
+
+18. **Why does "Did you mean?" use unstemmed words from `data/qa.xml` instead of `vectorizer.vocabulary_`?**
+    `vectorizer.vocabulary_` stores Porter stems like `"precis"` and `"recal"`, which look broken to users. Matching with `difflib.get_close_matches()` against unstemmed words in `data/qa.xml` produces readable suggestions like `"precision"` and `"recall"`.
+
+19. **Why does "Did you mean?" show a clickable link instead of auto-correcting the query?**
+    Auto-correcting can silently change a valid technical term or give unexpected results without telling the user. Showing a clickable link preserves transparency and lets the user decide whether to re-run the suggested query (while keeping any selected category filter).
+
+20. **How does the "Browse questions" page work without a database?**
+    `app.py` already loads all 30 XML records into memory as `RECORDS` at startup. The `/browse` route simply groups that list by sorted category names and passes the groups to `templates/browse.html`, where each card also includes an `Ask in Search →` link back to `/`.

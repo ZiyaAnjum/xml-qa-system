@@ -22,7 +22,8 @@ xml-qa-system/
 ├── data/
 │   └── qa.xml          # 30 IR Q&A records in XML format (6 categories × 5 records)
 ├── templates/
-│   └── index.html      # Search interface template
+│   ├── index.html      # Search interface template
+│   └── browse.html     # Browse all questions grouped by category
 ├── static/
 │   ├── style.css       # Clean, mobile-friendly styles
 │   └── script.js       # Quick-try chips and client-side empty-query guard
@@ -88,13 +89,23 @@ Then open **http://127.0.0.1:5000** in your browser.
 .\.venv\Scripts\python.exe tests\holdout.py
 ```
 
+## Features
+- **Search with optional category filter:** Queries `data/qa.xml` using TF-IDF + cosine similarity (`norm="l2"` dot product) and optionally restricts ranking to one category while keeping full-corpus IDF weights.
+- **Stemmed word highlighting:** Highlights words in matching questions and answers whose Porter stem matches the query (for example, `"removing"` highlights `"removed"`). Every text chunk is HTML-escaped with `markupsafe.escape()` *before* adding `<mark>` tags to prevent XSS.
+- **Collapsible "Why this result?" panel:** Expandable `<details>` table under each result showing every unique processed query term, its document weight, query weight, and exact contribution to the cosine score (plus `not in vocab` labels for unknown terms). Any `±0.0001` rounding difference is adjusted on the largest contributor so the sum always matches the displayed score.
+- **"Did you mean?" spelling suggestions:** Uses Python's `difflib.get_close_matches()` against unstemmed words in `data/qa.xml` (so suggestions read `"precision"` instead of `"precis"`). Shown as a clickable link preserving any selected category — it never auto-corrects the user's query.
+- **Browse questions page (`/browse`):** Lists all 30 Q&A records grouped across the 6 categories with category jump links, record IDs, keywords, and an `Ask in Search →` link back to the search page.
+
 ## Screenshots
 Replace the placeholder paths below with captured screenshots before final submission:
 
 - **Home page & search box:** `![Home Page](docs/screenshots/home.png)`
 - **Best answer highlighted + other ranked results:** `![Search Results](docs/screenshots/results.png)`
+- **"Why this result?" score breakdown panel:** `![Why This Result](docs/screenshots/why-panel.png)`
+- **"Did you mean?" spelling suggestion:** `![Did You Mean](docs/screenshots/did-you-mean.png)`
 - **Category filter applied:** `![Category Filter](docs/screenshots/category-filter.png)`
 - **No-match / below-threshold message:** `![No Match](docs/screenshots/no-match.png)`
+- **Browse questions page (`/browse`):** `![Browse Questions](docs/screenshots/browse.png)`
 - **Mobile layout:** `![Mobile View](docs/screenshots/mobile.png)`
 
 ## Final Evaluation Results
